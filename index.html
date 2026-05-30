@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OPN Stream — Real-time Payment Protocol</title>
+  <meta name="description" content="Stream OPN tokens per-second. The first real-time payment protocol on OPN Chain." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg:         #050810;
+      --bg2:        #0b0f1a;
+      --bg3:        #111622;
+      --border:     rgba(255,255,255,0.07);
+      --border2:    rgba(255,255,255,0.12);
+      --green:      #1aff8c;
+      --green-dim:  rgba(26,255,140,0.12);
+      --green-glow: rgba(26,255,140,0.25);
+      --blue:       #4f8eff;
+      --blue-dim:   rgba(79,142,255,0.12);
+      --red:        #ff4f6a;
+      --red-dim:    rgba(255,79,106,0.12);
+      --text:       #e8eaf2;
+      --muted:      #5a6080;
+      --mono:       'IBM Plex Mono', monospace;
+      --sans:       'Syne', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── BACKGROUND ── */
+    .bg-fx {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      overflow: hidden;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.18;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+    .orb1 { width: 600px; height: 600px; background: #1aff8c; top: -200px; left: -150px; animation-delay: 0s; }
+    .orb2 { width: 500px; height: 500px; background: #4f8eff; bottom: -200px; right: -100px; animation-delay: -6s; }
+    .orb3 { width: 400px; height: 400px; background: #9b5de5; top: 40%; left: 50%; animation-delay: -12s; }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(40px, 30px) scale(1.1); }
+    }
+
+    /* grid overlay */
+    .bg-grid {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* ── LAYOUT ── */
+    .app { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 20px 80px; }
+
+    /* ── HEADER ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 28px 0 40px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 48px;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+    }
+    .logo span { color: var(--green); }
+
+    .header-right { display: flex; align-items: center; gap: 12px; }
+
+    .net-badge {
+      display: none;
+      align-items: center; gap: 6px;
+      font-family: var(--mono); font-size: 0.7rem;
+      color: var(--green);
+      background: var(--green-dim);
+      border: 1px solid rgba(26,255,140,0.25);
+      border-radius: 20px;
+      padding: 4px 12px;
+    }
+    .net-badge.visible { display: flex; }
+    .net-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s ease infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity:1; transform:scale(1); }
+      50%      { opacity:0.4; transform:scale(0.7); }
+    }
+
+    .btn-connect {
+      background: var(--green);
+      color: #050810;
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 0.85rem;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.02em;
+    }
+    .btn-connect:hover { background: #3fffaa; transform: translateY(-1px); }
+    .btn-connect.connected {
+      background: var(--bg3);
+      color: var(--text);
+      border: 1px solid var(--border2);
+    }
+    .btn-connect.connected:hover { border-color: var(--green); color: var(--green); }
+
+    /* ── HERO ── */
+    .hero {
+      text-align: center;
+      padding: 0 0 56px;
+    }
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 0.72rem;
+      color: var(--green);
+      background: var(--green-dim);
+      border: 1px solid rgba(26,255,140,0.2);
+      border-radius: 4px;
+      padding: 4px 12px;
+      margin-bottom: 24px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      font-size: clamp(2.4rem, 6vw, 3.8rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+      margin-bottom: 16px;
+    }
+    .hero h1 em { font-style: normal; color: var(--green); }
+    .hero p {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 520px;
+      margin: 0 auto 32px;
+      line-height: 1.7;
+      font-weight: 400;
+    }
+
+    .stat-row {
+      display: flex; justify-content: center; gap: 40px;
+      padding: 24px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-top: 8px;
+    }
+    .stat { text-align: center; }
+    .stat-val {
+      font-family: var(--mono);
+      font-size: 1.4rem;
+      font-weight: 500;
+      color: var(--green);
+    }
+    .stat-lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 4px;
+    }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex; gap: 4px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 32px;
+      width: fit-content;
+    }
+    .tab {
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 10px 24px;
+      border-radius: 7px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: var(--muted);
+      background: transparent;
+    }
+    .tab.active {
+      background: var(--bg3);
+      color: var(--text);
+      box-shadow: 0 1px 8px rgba(0,0,0,0.4);
+    }
+    .tab:hover:not(.active) { color: var(--text); }
+
+    /* ── PANEL ── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: var(--border2); }
+    .card-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    /* ── FORM ── */
+    .form-grid { display: grid; gap: 18px; }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .field input {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus { border-color: var(--green); }
+    .field input::placeholder { color: var(--muted); }
+
+    .duration-presets {
+      display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;
+    }
+    .preset {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border2);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset:hover, .preset.active-preset {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--green-dim);
+    }
+
+    .stream-preview {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .preview-item {}
+    .preview-item .lbl {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .preview-item .val {
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      color: var(--green);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--green) 0%, #00d4ff 100%);
+      color: #050810;
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-primary::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.2));
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 32px var(--green-glow); }
+    .btn-primary:hover::after { opacity: 1; }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* ── DASHBOARD ── */
+    .dash-tabs {
+      display: flex; gap: 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .dash-tab {
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 10px 20px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: all 0.15s;
+    }
+    .dash-tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+    .streams-list { display: grid; gap: 14px; }
+
+    /* ── STREAM CARD ── */
+    .stream-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      transition: border-color 0.2s;
+    }
+    .stream-card:hover { border-color: var(--border2); }
+    .stream-card.active-stream { border-left: 3px solid var(--green); }
+    .stream-card.cancelled-stream { border-left: 3px solid var(--muted); opacity: 0.6; }
+    .stream-card.completed-stream { border-left: 3px solid var(--blue); }
+
+    .sc-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    .sc-id {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .status-badge {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 9px;
+      border-radius: 4px;
+    }
+    .status-badge.active { color: var(--green); background: var(--green-dim); }
+    .status-badge.completed { color: var(--blue); background: var(--blue-dim); }
+    .status-badge.cancelled { color: var(--muted); background: rgba(255,255,255,0.05); }
+
+    .sc-parties {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 18px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+    .addr { color: var(--text); }
+    .arrow { color: var(--muted); font-size: 0.9rem; }
+    .sc-amount {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--green);
+      margin-left: auto;
+    }
+
+    /* Progress bar */
+    .progress-wrap { margin-bottom: 14px; }
+    .progress-labels {
+      display: flex; justify-content: space-between;
+      font-family: var(--mono); font-size: 0.7rem;
+      color: var(--muted); margin-bottom: 6px;
+    }
+    .progress-bar {
+      height: 6px;
+      background: var(--bg3);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--green), var(--blue));
+      transition: width 1s linear;
+      position: relative;
+      overflow: hidden;
+    }
+    .progress-fill::after {
+      content: '';
+      position: absolute; top: 0; left: -60px;
+      width: 60px; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+      animation: shimmer 2.5s ease-in-out infinite;
+    }
+    @keyframes shimmer {
+      from { transform: translateX(0); }
+      to   { transform: translateX(200px); }
+    }
+
+    .sc-meta {
+      display: flex; gap: 24px;
+      font-family: var(--mono); font-size: 0.72rem;
+      color: var(--muted); margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .sc-meta span b { color: var(--text); font-weight: 500; }
+
+    .sc-actions { display: flex; gap: 8px; }
+
+    .btn-withdraw {
+      flex: 1;
+      padding: 9px 14px;
+      background: var(--green-dim);
+      border: 1px solid rgba(26,255,140,0.3);
+      border-radius: 7px;
+      color: var(--green);
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.04em;
+    }
+    .btn-withdraw:hover { background: rgba(26,255,140,0.2); }
+    .btn-withdraw:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-cancel {
+      padding: 9px 16px;
+      background: var(--red-dim);
+      border: 1px solid rgba(255,79,106,0.3);
+      border-radius: 7px;
+      color: var(--red);
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.04em;
+    }
+    .btn-cancel:hover { background: rgba(255,79,106,0.2); }
+    .btn-cancel:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* ── EMPTY STATE ── */
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty-icon { font-size: 2.5rem; margin-bottom: 16px; }
+    .empty p { font-size: 0.9rem; }
+
+    /* ── NOTICE ── */
+    .notice {
+      background: var(--blue-dim);
+      border: 1px solid rgba(79,142,255,0.25);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 0.82rem;
+      color: #8ab8ff;
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 32px; right: 32px;
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-size: 0.85rem;
+      display: flex; align-items: center; gap: 10px;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 999;
+      max-width: 340px;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-color: rgba(26,255,140,0.4); }
+    #toast.error   { border-color: rgba(255,79,106,0.4); }
+
+    /* ── LOADING ── */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(26,255,140,0.2);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── HOW IT WORKS ── */
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 40px;
+    }
+    .how-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+    .how-icon { font-size: 1.8rem; margin-bottom: 12px; }
+    .how-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 8px; }
+    .how-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.6; font-weight: 400; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 640px) {
+      .stat-row { gap: 20px; }
+      .how-grid { grid-template-columns: 1fr; }
+      .sc-parties { flex-wrap: wrap; }
+      .header-right { gap: 8px; }
+      .net-badge { display: none !important; }
+    }
+
+    /* ── CONNECT WALL ── */
+    #connect-wall {
+      text-align: center;
+      padding: 60px 20px;
+    }
+    #connect-wall .cw-icon { font-size: 3rem; margin-bottom: 20px; }
+    #connect-wall h3 { font-size: 1.3rem; font-weight: 700; margin-bottom: 10px; }
+    #connect-wall p { color: var(--muted); font-size: 0.9rem; margin-bottom: 28px; font-weight: 400; }
+    .btn-connect-big {
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      color: #050810;
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 1rem;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 36px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-connect-big:hover { transform: translateY(-2px); box-shadow: 0 8px 32px var(--green-glow); }
+
+    .wrong-network {
+      background: rgba(255,79,106,0.08);
+      border: 1px solid rgba(255,79,106,0.25);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 0.85rem;
+      color: var(--red);
+      display: none;
+      align-items: center; gap: 10px;
+      margin-bottom: 20px;
+      cursor: pointer;
+    }
+    .wrong-network.visible { display: flex; }
+    .wrong-network:hover { background: rgba(255,79,106,0.14); }
+  </style>
+</head>
+<body>
+
+<div class="bg-fx">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+<div class="bg-grid"></div>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">◈</div>
+      OPN <span>STREAM</span>
+    </div>
+    <div class="header-right">
+      <div class="net-badge" id="netBadge">
+        <div class="net-dot"></div>
+        OPN Testnet
+      </div>
+      <button class="btn-connect" id="btnConnect" onclick="connectWallet()">
+        Connect Wallet
+      </button>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-tag">◈ OPN Chain · DeFi Protocol</div>
+    <h1>Money that flows<br /><em>every second</em></h1>
+    <p>Stream OPN tokens continuously to any address. No waiting for payroll. No manual transfers. Funds flow in real-time — withdraw anytime.</p>
+    <div class="stat-row">
+      <div class="stat">
+        <div class="stat-val" id="statStreams">—</div>
+        <div class="stat-lbl">Total Streams</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="statFlowing">—</div>
+        <div class="stat-lbl">Active Now</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="statBlock">—</div>
+        <div class="stat-lbl">OPN Block</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WRONG NETWORK -->
+  <div class="wrong-network" id="wrongNetwork" onclick="switchNetwork()">
+    ⚠️ Wrong network — click to switch to OPN Testnet (Chain ID 984)
+  </div>
+
+  <!-- MAIN TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('create')">Create Stream</button>
+    <button class="tab" onclick="switchTab('dashboard')">My Streams</button>
+  </div>
+
+  <!-- ── CREATE PANEL ── -->
+  <div class="panel active" id="panel-create">
+
+    <div id="connect-wall-create" style="display:none">
+      <div class="card">
+        <div id="connect-wall">
+          <div class="cw-icon">◈</div>
+          <h3>Connect your wallet</h3>
+          <p>Connect MetaMask, Rabby or OKX Wallet to start streaming.</p>
+          <button class="btn-connect-big" onclick="connectWallet()">Connect Wallet</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="create-form">
+      <div class="notice">
+        ℹ️ Funds are locked in the smart contract and stream per-second. Cancel anytime to retrieve the unstreamed portion.
+      </div>
+
+      <div class="card">
+        <div class="card-title">New Payment Stream</div>
+        <div class="form-grid">
+
+          <div class="field">
+            <label>Recipient Address</label>
+            <input id="inRecipient" type="text" placeholder="0x..." oninput="updatePreview()" />
+          </div>
+
+          <div class="field">
+            <label>Amount (OPN)</label>
+            <input id="inAmount" type="number" placeholder="100" min="0" step="0.01" oninput="updatePreview()" />
+          </div>
+
+          <div class="field">
+            <label>Duration</label>
+            <input id="inDuration" type="number" placeholder="3600" min="60" oninput="updatePreview()" />
+            <div class="duration-presets">
+              <button class="preset" onclick="setDuration(3600,    this)">1 hour</button>
+              <button class="preset" onclick="setDuration(86400,   this)">1 day</button>
+              <button class="preset" onclick="setDuration(604800,  this)">7 days</button>
+              <button class="preset" onclick="setDuration(2592000, this)">30 days</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Stream Preview</label>
+            <div class="stream-preview">
+              <div class="preview-item">
+                <div class="lbl">Rate per second</div>
+                <div class="val" id="prevRate">—</div>
+              </div>
+              <div class="preview-item">
+                <div class="lbl">Rate per day</div>
+                <div class="val" id="prevDaily">—</div>
+              </div>
+              <div class="preview-item">
+                <div class="lbl">Ends at</div>
+                <div class="val" id="prevEnd">—</div>
+              </div>
+              <div class="preview-item">
+                <div class="lbl">Total deposit</div>
+                <div class="val" id="prevTotal">—</div>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn-primary" id="btnCreate" onclick="createStream()" disabled>
+            Create Stream
+          </button>
+
+        </div>
+      </div>
+
+      <!-- HOW IT WORKS -->
+      <div class="how-grid">
+        <div class="how-card">
+          <div class="how-icon">🔒</div>
+          <div class="how-title">Lock & Stream</div>
+          <div class="how-desc">Deposit OPN into the contract. Tokens stream per-second to the recipient starting immediately.</div>
+        </div>
+        <div class="how-card">
+          <div class="how-icon">⚡</div>
+          <div class="how-title">Withdraw Anytime</div>
+          <div class="how-desc">Recipients withdraw accrued tokens at any moment — no waiting for the stream to finish.</div>
+        </div>
+        <div class="how-card">
+          <div class="how-icon">↩️</div>
+          <div class="how-title">Cancel & Refund</div>
+          <div class="how-desc">Senders can cancel before the end. Recipient gets streamed tokens; sender gets the rest back.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DASHBOARD PANEL ── -->
+  <div class="panel" id="panel-dashboard">
+
+    <div id="connect-wall-dash" style="display:none">
+      <div class="card">
+        <div id="connect-wall">
+          <div class="cw-icon">◈</div>
+          <h3>Connect your wallet</h3>
+          <p>Connect to view your streams.</p>
+          <button class="btn-connect-big" onclick="connectWallet()">Connect Wallet</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dash-content">
+      <div class="dash-tabs">
+        <button class="dash-tab active" onclick="switchDashTab('outgoing')">Outgoing</button>
+        <button class="dash-tab" onclick="switchDashTab('incoming')">Incoming</button>
+      </div>
+
+      <div class="streams-list" id="streamsList">
+        <div class="empty">
+          <div class="empty-icon">◈</div>
+          <p>No streams yet. Create one to get started.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- TOAST -->
+<div id="toast">
+  <span id="toastIcon">✓</span>
+  <span id="toastMsg">Done</span>
+</div>
+
+<script>
+// ──────────────────────────────────────────────────────────
+//  CONFIG
+// ──────────────────────────────────────────────────────────
+const CONTRACT_ADDRESS = "0x60C002A1ba441Aed246f4Db5D76910A04bF4DC15";
+
+const OPN_CHAIN = {
+  chainId:         "0x3D8",   // 984 decimal
+  chainName:       "OPN Testnet",
+  nativeCurrency:  { name: "OPN", symbol: "OPN", decimals: 18 },
+  rpcUrls:         ["https://testnet-rpc.iopn.tech"],
+  blockExplorerUrls: ["https://testnet-explorer.iopn.tech"]
+};
+
+const ABI = [
+  "function createStream(address recipient, uint256 duration) payable returns (uint256)",
+  "function withdraw(uint256 streamId)",
+  "function cancel(uint256 streamId)",
+  "function getStreamedAmount(uint256 streamId) view returns (uint256)",
+  "function getWithdrawableAmount(uint256 streamId) view returns (uint256)",
+  "function getSenderStreams(address) view returns (uint256[])",
+  "function getRecipientStreams(address) view returns (uint256[])",
+  "function getStream(uint256 streamId) view returns (tuple(address sender,address recipient,uint256 deposit,uint256 ratePerSecond,uint256 startTime,uint256 endTime,uint256 withdrawn,bool cancelled,bool exists))",
+  "function nextStreamId() view returns (uint256)",
+  "event StreamCreated(uint256 indexed streamId, address indexed sender, address indexed recipient, uint256 deposit, uint256 startTime, uint256 endTime)",
+  "event Withdrawn(uint256 indexed streamId, address indexed recipient, uint256 amount)",
+  "event StreamCancelled(uint256 indexed streamId, uint256 senderRefund, uint256 recipientAmount)"
+];
+
+// ──────────────────────────────────────────────────────────
+//  STATE
+// ──────────────────────────────────────────────────────────
+let provider, signer, contract, userAddress;
+let streams = [];
+let liveInterval = null;
+let currentDashTab = "outgoing";
+let blockInterval = null;
+
+// ──────────────────────────────────────────────────────────
+//  WALLET
+// ──────────────────────────────────────────────────────────
+async function connectWallet() {
+  if (!window.ethereum) { toast("error", "No wallet detected. Install MetaMask or Rabby."); return; }
+
+  try {
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    signer = provider.getSigner();
+    userAddress = await signer.getAddress();
+
+    const { chainId } = await provider.getNetwork();
+    if (chainId !== 984) {
+      await switchNetwork();
+    } else {
+      onConnected();
+    }
+
+    window.ethereum.on("accountsChanged", () => location.reload());
+    window.ethereum.on("chainChanged",    () => location.reload());
+
+  } catch (e) {
+    console.error(e);
+    toast("error", "Connection failed: " + (e.message || "unknown error"));
+  }
+}
+
+async function switchNetwork() {
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: OPN_CHAIN.chainId }] });
+    location.reload();
+  } catch (e) {
+    if (e.code === 4902) {
+      try {
+        await window.ethereum.request({ method: "wallet_addEthereumChain", params: [OPN_CHAIN] });
+        location.reload();
+      } catch (e2) { toast("error", "Failed to add OPN network."); }
+    } else {
+      toast("error", "Failed to switch network.");
+    }
+  }
+}
+
+async function onConnected() {
+  // Update UI
+  const short = userAddress.slice(0,6) + "…" + userAddress.slice(-4);
+  document.getElementById("btnConnect").textContent = short;
+  document.getElementById("btnConnect").classList.add("connected");
+  document.getElementById("netBadge").classList.add("visible");
+  document.getElementById("wrongNetwork").classList.remove("visible");
+  document.getElementById("btnCreate").disabled = false;
+
+  // Hide connect walls
+  document.getElementById("connect-wall-create").style.display = "none";
+  document.getElementById("create-form").style.display = "block";
+  document.getElementById("connect-wall-dash").style.display = "none";
+  document.getElementById("dash-content").style.display = "block";
+
+  // Contract
+  if (CONTRACT_ADDRESS !== "YOUR_CONTRACT_ADDRESS_HERE") {
+    contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+    await loadStats();
+    await loadStreams();
+    startLiveUpdates();
+  }
+
+  // Block polling
+  startBlockPoll();
+}
+
+// ──────────────────────────────────────────────────────────
+//  STATS
+// ──────────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const total = await contract.nextStreamId();
+    document.getElementById("statStreams").textContent = total.sub(1).toString();
+
+    // Count active
+    const allIds = [...(await contract.getSenderStreams(userAddress)), ...(await contract.getRecipientStreams(userAddress))];
+    let active = 0;
+    const now = Math.floor(Date.now() / 1000);
+    for (const id of [...new Set(allIds)]) {
+      try {
+        const s = await contract.getStream(id);
+        if (!s.cancelled && s.endTime.toNumber() > now) active++;
+      } catch {}
+    }
+    document.getElementById("statFlowing").textContent = active;
+  } catch (e) { console.warn("Stats error", e); }
+}
+
+async function startBlockPoll() {
+  const poll = async () => {
+    try {
+      const block = await provider.getBlockNumber();
+      document.getElementById("statBlock").textContent = "#" + block.toLocaleString();
+    } catch {}
+  };
+  await poll();
+  blockInterval = setInterval(poll, 5000);
+}
+
+// ──────────────────────────────────────────────────────────
+//  LOAD STREAMS
+// ──────────────────────────────────────────────────────────
+async function loadStreams() {
+  if (!contract) return;
+  const el = document.getElementById("streamsList");
+  el.innerHTML = '<div class="empty"><div class="spinner"></div></div>';
+
+  try {
+    let ids;
+    if (currentDashTab === "outgoing") {
+      ids = await contract.getSenderStreams(userAddress);
+    } else {
+      ids = await contract.getRecipientStreams(userAddress);
+    }
+
+    streams = [];
+    for (const id of ids) {
+      try {
+        const s = await contract.getStream(id);
+        streams.push({ id: id.toNumber(), ...s });
+      } catch (e) { console.warn("Stream load error", id, e); }
+    }
+
+    renderStreams();
+  } catch (e) {
+    el.innerHTML = '<div class="empty"><p>Error loading streams. Check contract address.</p></div>';
+    console.error(e);
+  }
+}
+
+// ──────────────────────────────────────────────────────────
+//  RENDER STREAMS
+// ──────────────────────────────────────────────────────────
+function renderStreams() {
+  const el = document.getElementById("streamsList");
+  if (!streams.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">◈</div><p>No ${currentDashTab} streams yet.</p></div>`;
+    return;
+  }
+
+  el.innerHTML = streams.map(s => streamCard(s)).join("");
+  updateLiveAmounts();
+}
+
+function streamCard(s) {
+  const now     = Math.floor(Date.now() / 1000);
+  const start   = s.startTime.toNumber();
+  const end     = s.endTime.toNumber();
+  const deposit = parseFloat(ethers.utils.formatEther(s.deposit));
+  const rate    = parseFloat(ethers.utils.formatEther(s.ratePerSecond));
+  const withdrawn = parseFloat(ethers.utils.formatEther(s.withdrawn));
+
+  let status = "active";
+  if (s.cancelled)  status = "cancelled";
+  else if (now >= end) status = "completed";
+
+  const elapsed  = Math.min(now, end) - start;
+  const duration = end - start;
+  const pct      = Math.min(100, (elapsed / duration) * 100).toFixed(2);
+  const streamed = Math.min(elapsed * rate, deposit);
+  const withdrawable = Math.max(0, streamed - withdrawn);
+
+  const endDate = new Date(end * 1000).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const timeLeft = status === "active" ? fmtDuration(end - now) : (status === "completed" ? "Finished" : "Cancelled");
+
+  const shortAddr = a => a.slice(0,6) + "…" + a.slice(-4);
+
+  const isOutgoing = currentDashTab === "outgoing";
+  const canWithdraw = !isOutgoing && status === "active" && withdrawable > 0.000001;
+  const canCancel   = isOutgoing  && status === "active";
+
+  return `
+  <div class="stream-card ${status}-stream" data-id="${s.id}" data-rate="${rate}" data-start="${start}" data-end="${end}" data-deposit="${deposit}" data-withdrawn="${withdrawn}">
+    <div class="sc-header">
+      <div class="sc-id">STREAM #${s.id}</div>
+      <div class="status-badge ${status}">${status.toUpperCase()}</div>
+    </div>
+    <div class="sc-parties">
+      <span class="addr">${shortAddr(s.sender)}</span>
+      <span class="arrow">→</span>
+      <span class="addr">${shortAddr(s.recipient)}</span>
+      <span class="sc-amount">${deposit.toFixed(4)} OPN</span>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-labels">
+        <span class="live-streamed" data-id="${s.id}">${streamed.toFixed(6)} OPN streamed</span>
+        <span>${pct}%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="prog-${s.id}" style="width:${pct}%"></div>
+      </div>
+    </div>
+    <div class="sc-meta">
+      <span>Rate: <b>${(rate * 86400).toFixed(4)} OPN/day</b></span>
+      <span>Time left: <b class="time-left" data-id="${s.id}">${timeLeft}</b></span>
+      <span>Ends: <b>${endDate}</b></span>
+      <span>Withdrawn: <b>${withdrawn.toFixed(4)} OPN</b></span>
+    </div>
+    ${status === "active" ? `
+    <div class="sc-actions">
+      ${!isOutgoing ? `<button class="btn-withdraw" ${canWithdraw ? "" : "disabled"} onclick="withdraw(${s.id})">
+        Withdraw <span class="withdrawable-${s.id}">${withdrawable.toFixed(6)}</span> OPN
+      </button>` : ""}
+      ${isOutgoing ? `<button class="btn-cancel" onclick="cancelStream(${s.id})">Cancel Stream</button>` : ""}
+    </div>` : ""}
+  </div>`;
+}
+
+// ──────────────────────────────────────────────────────────
+//  LIVE UPDATES (local, no RPC)
+// ──────────────────────────────────────────────────────────
+function startLiveUpdates() {
+  if (liveInterval) clearInterval(liveInterval);
+  liveInterval = setInterval(updateLiveAmounts, 1000);
+}
+
+function updateLiveAmounts() {
+  const now = Math.floor(Date.now() / 1000);
+  document.querySelectorAll(".stream-card[data-rate]").forEach(el => {
+    const id       = parseInt(el.dataset.id);
+    const rate     = parseFloat(el.dataset.rate);
+    const start    = parseInt(el.dataset.start);
+    const end      = parseInt(el.dataset.end);
+    const deposit  = parseFloat(el.dataset.deposit);
+    const withdrawn= parseFloat(el.dataset.withdrawn);
+
+    if (now >= end) return; // Completed, no update needed
+
+    const elapsed  = now - start;
+    const streamed = Math.min(elapsed * rate, deposit);
+    const duration = end - start;
+    const pct      = Math.min(100, (elapsed / duration) * 100);
+    const withdrawable = Math.max(0, streamed - withdrawn);
+    const timeLeft = fmtDuration(Math.max(0, end - now));
+
+    const progEl = document.getElementById("prog-" + id);
+    if (progEl) progEl.style.width = pct + "%";
+
+    const streamedEl = document.querySelector(".live-streamed[data-id='" + id + "']");
+    if (streamedEl) streamedEl.textContent = streamed.toFixed(6) + " OPN streamed";
+
+    const wEl = document.querySelector(".withdrawable-" + id);
+    if (wEl) wEl.textContent = withdrawable.toFixed(6);
+
+    const tlEl = document.querySelector(".time-left[data-id='" + id + "']");
+    if (tlEl) tlEl.textContent = timeLeft;
+  });
+}
+
+// ──────────────────────────────────────────────────────────
+//  CREATE STREAM
+// ──────────────────────────────────────────────────────────
+async function createStream() {
+  if (!contract) { toast("error", "Contract not connected."); return; }
+
+  const recipient = document.getElementById("inRecipient").value.trim();
+  const amount    = document.getElementById("inAmount").value;
+  const duration  = document.getElementById("inDuration").value;
+
+  if (!ethers.utils.isAddress(recipient)) { toast("error", "Invalid recipient address."); return; }
+  if (!amount || parseFloat(amount) <= 0) { toast("error", "Enter a valid amount."); return; }
+  if (!duration || parseInt(duration) < 60) { toast("error", "Minimum duration is 60 seconds."); return; }
+
+  const btn = document.getElementById("btnCreate");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Creating…';
+
+  try {
+    const value = ethers.utils.parseEther(amount.toString());
+    const tx = await contract.createStream(recipient, parseInt(duration), { value });
+    toast("success", "Transaction sent! Waiting for confirmation…");
+    await tx.wait();
+    toast("success", "✓ Stream created successfully!");
+
+    document.getElementById("inRecipient").value = "";
+    document.getElementById("inAmount").value = "";
+    document.getElementById("inDuration").value = "";
+    updatePreview();
+
+    await loadStats();
+    await loadStreams();
+    switchTab("dashboard");
+
+  } catch (e) {
+    console.error(e);
+    const msg = e?.reason || e?.data?.message || e?.message || "Transaction failed";
+    toast("error", msg.slice(0, 80));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Create Stream";
+  }
+}
+
+// ──────────────────────────────────────────────────────────
+//  WITHDRAW
+// ──────────────────────────────────────────────────────────
+async function withdraw(streamId) {
+  if (!contract) return;
+  const btn = document.querySelector(`.stream-card[data-id="${streamId}"] .btn-withdraw`);
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>'; }
+
+  try {
+    const tx = await contract.withdraw(streamId);
+    toast("success", "Withdraw sent! Waiting…");
+    await tx.wait();
+    toast("success", "✓ Withdrawal successful!");
+    await loadStreams();
+  } catch (e) {
+    console.error(e);
+    toast("error", (e?.reason || e?.message || "Withdraw failed").slice(0, 80));
+    if (btn) { btn.disabled = false; btn.textContent = "Withdraw"; }
+  }
+}
+
+// ──────────────────────────────────────────────────────────
+//  CANCEL
+// ──────────────────────────────────────────────────────────
+async function cancelStream(streamId) {
+  if (!confirm("Cancel this stream? The recipient gets tokens streamed so far. You get the rest back.")) return;
+  if (!contract) return;
+  const btn = document.querySelector(`.stream-card[data-id="${streamId}"] .btn-cancel`);
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>'; }
+
+  try {
+    const tx = await contract.cancel(streamId);
+    toast("success", "Cancel sent! Waiting…");
+    await tx.wait();
+    toast("success", "✓ Stream cancelled. Refund processed.");
+    await loadStreams();
+  } catch (e) {
+    console.error(e);
+    toast("error", (e?.reason || e?.message || "Cancel failed").slice(0, 80));
+    if (btn) { btn.disabled = false; btn.textContent = "Cancel Stream"; }
+  }
+}
+
+// ──────────────────────────────────────────────────────────
+//  UI HELPERS
+// ──────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("panel-" + name).classList.add("active");
+  document.querySelectorAll(".tab")[name === "create" ? 0 : 1].classList.add("active");
+
+  if (name === "dashboard" && contract) loadStreams();
+}
+
+function switchDashTab(tab) {
+  currentDashTab = tab;
+  document.querySelectorAll(".dash-tab").forEach((t, i) => {
+    t.classList.toggle("active", (tab === "outgoing" && i === 0) || (tab === "incoming" && i === 1));
+  });
+  if (contract) loadStreams();
+}
+
+function setDuration(secs, el) {
+  document.getElementById("inDuration").value = secs;
+  document.querySelectorAll(".preset").forEach(p => p.classList.remove("active-preset"));
+  el.classList.add("active-preset");
+  updatePreview();
+}
+
+function updatePreview() {
+  const amount   = parseFloat(document.getElementById("inAmount").value) || 0;
+  const duration = parseInt(document.getElementById("inDuration").value) || 0;
+
+  if (amount > 0 && duration >= 60) {
+    const ratePerSec = amount / duration;
+    const ratePerDay = ratePerSec * 86400;
+    const endDate = new Date(Date.now() + duration * 1000);
+
+    document.getElementById("prevRate").textContent  = ratePerSec.toFixed(8) + " OPN/s";
+    document.getElementById("prevDaily").textContent = ratePerDay.toFixed(6) + " OPN/d";
+    document.getElementById("prevEnd").textContent   = endDate.toLocaleDateString("en-GB", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
+    document.getElementById("prevTotal").textContent = amount.toFixed(4) + " OPN";
+  } else {
+    ["prevRate","prevDaily","prevEnd","prevTotal"].forEach(id => document.getElementById(id).textContent = "—");
+  }
+
+  const recipient = document.getElementById("inRecipient").value.trim();
+  const btn = document.getElementById("btnCreate");
+  if (btn && userAddress) {
+    btn.disabled = !(amount > 0 && duration >= 60 && ethers.utils.isAddress(recipient));
+  }
+}
+
+function fmtDuration(secs) {
+  if (secs <= 0) return "Finished";
+  const d = Math.floor(secs / 86400);
+  const h = Math.floor((secs % 86400) / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+let toastTimer = null;
+function toast(type, msg) {
+  const el   = document.getElementById("toast");
+  const icon = document.getElementById("toastIcon");
+  const txt  = document.getElementById("toastMsg");
+  icon.textContent = type === "success" ? "✓" : "✕";
+  txt.textContent  = msg;
+  el.className     = "show " + type;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = "", 4000);
+}
+
+// ──────────────────────────────────────────────────────────
+//  INIT
+// ──────────────────────────────────────────────────────────
+window.addEventListener("DOMContentLoaded", async () => {
+  // Default state: show connect walls if not connected
+  document.getElementById("create-form").style.display = "block";
+  document.getElementById("dash-content").style.display = "block";
+
+  if (!window.ethereum) {
+    document.getElementById("btnCreate").disabled = true;
+    return;
+  }
+
+  // Auto-reconnect if previously connected
+  try {
+    const accounts = await window.ethereum.request({ method: "eth_accounts" });
+    if (accounts.length > 0) {
+      provider = new ethers.providers.Web3Provider(window.ethereum);
+      signer = provider.getSigner();
+      userAddress = await signer.getAddress();
+      const { chainId } = await provider.getNetwork();
+      if (chainId !== 984) {
+        document.getElementById("wrongNetwork").classList.add("visible");
+      } else {
+        await onConnected();
+      }
+    }
+  } catch (e) { console.warn("Auto-connect failed", e); }
+});
+</script>
+</body>
+</html>

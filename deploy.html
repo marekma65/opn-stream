@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Deploy OPNStream Contract</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #050810; color: #e8eaf2;
+      font-family: 'Segoe UI', sans-serif;
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .box {
+      background: #0b0f1a; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px; padding: 40px; max-width: 520px; width: 100%;
+    }
+    h2 { font-size: 1.5rem; margin-bottom: 8px; }
+    .sub { color: #5a6080; font-size: 0.88rem; margin-bottom: 32px; }
+    .step {
+      background: #111622; border-radius: 10px; padding: 18px 20px;
+      margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.06);
+      display: flex; align-items: flex-start; gap: 14px;
+    }
+    .step-num {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(26,255,140,0.15); color: #1aff8c;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+    }
+    .step-body {}
+    .step-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 3px; }
+    .step-desc { font-size: 0.78rem; color: #5a6080; }
+    .btn {
+      width: 100%; padding: 15px;
+      background: linear-gradient(135deg, #1aff8c, #4f8eff);
+      color: #050810; font-weight: 700; font-size: 1rem;
+      border: none; border-radius: 10px; cursor: pointer;
+      margin-top: 24px; transition: all 0.2s;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(26,255,140,0.3); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+    #status {
+      margin-top: 20px; padding: 14px 18px; border-radius: 10px;
+      font-size: 0.85rem; display: none; word-break: break-all;
+      line-height: 1.6;
+    }
+    #status.info    { background: rgba(79,142,255,0.1); border: 1px solid rgba(79,142,255,0.3); color: #8ab8ff; }
+    #status.success { background: rgba(26,255,140,0.1); border: 1px solid rgba(26,255,140,0.3); color: #1aff8c; }
+    #status.error   { background: rgba(255,79,106,0.1); border: 1px solid rgba(255,79,106,0.3); color: #ff4f6a; }
+    .address-box {
+      background: #050810; border: 1px solid rgba(26,255,140,0.3);
+      border-radius: 8px; padding: 12px 14px;
+      font-family: monospace; font-size: 0.88rem; color: #1aff8c;
+      margin-top: 12px; word-break: break-all;
+    }
+    .copy-btn {
+      background: rgba(26,255,140,0.15); border: 1px solid rgba(26,255,140,0.3);
+      color: #1aff8c; padding: 8px 16px; border-radius: 7px;
+      font-size: 0.8rem; font-weight: 700; cursor: pointer;
+      margin-top: 10px; transition: all 0.15s; width: 100%;
+    }
+    .copy-btn:hover { background: rgba(26,255,140,0.25); }
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(5,8,16,0.3);
+      border-top-color: #050810;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .net-check {
+      display: flex; align-items: center; gap: 8px;
+      font-family: monospace; font-size: 0.78rem;
+      padding: 8px 12px; border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      margin-bottom: 20px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #5a6080; }
+    .dot.green { background: #1aff8c; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  </style>
+</head>
+<body>
+<div class="box">
+  <h2>◈ Deploy OPNStream</h2>
+  <p class="sub">One-click deployment to OPN Testnet (Chain ID 984)</p>
+
+  <div class="net-check" id="netCheck">
+    <div class="dot" id="netDot"></div>
+    <span id="netLabel">Checking network…</span>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-body">
+      <div class="step-title">Switch to OPN Testnet</div>
+      <div class="step-desc">In MetaMask / Rabby / OKX — select OPN Testnet (Chain ID: 984) before clicking Deploy.</div>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-body">
+      <div class="step-title">Click Deploy</div>
+      <div class="step-desc">Contract bytecode is embedded. Your wallet will ask you to confirm the transaction.</div>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-body">
+      <div class="step-title">Copy Contract Address</div>
+      <div class="step-desc">After confirmation paste it into <code style="color:#1aff8c">index.html</code> line with CONTRACT_ADDRESS.</div>
+    </div>
+  </div>
+
+  <button class="btn" id="btnDeploy" onclick="deploy()">Connect & Deploy</button>
+
+  <div id="status"></div>
+</div>
+
+<script>
+const BYTECODE = "0x608060405260015f553480156012575f5ffd5b50610fce806100205f395ff3fe6080604052600436106100a5575f3560e01c806364d60d911161006257806364d60d9114610161578063875f43841461022b578063894e9a0d1461024a578063c019f4fc14610276578063dbf13122146102a2578063f7afe902146102c1575f5ffd5b80631e99d569146100a95780632019de28146100d05780632e1a7d4d146100ef5780633df7fb8c1461011057806340622bd01461012357806340e58ee514610142575b5f5ffd5b3480156100b4575f5ffd5b506100bd5f5481565b6040519081526020015b60405180910390f35b3480156100db575f5ffd5b506100bd6100ea366004610dbc565b6102e0565b3480156100fa575f5ffd5b5061010e610109366004610de6565b61030b565b005b6100bd61011e366004610dbc565b6104db565b34801561012e575f5ffd5b506100bd61013d366004610de6565b610880565b34801561014d575f5ffd5b5061010e61015c366004610de6565b6108c6565b34801561016c575f5ffd5b506101d861017b366004610de6565b600160208190525f9182526040909120805491810154600282015460038301546004840154600585015460068601546007909601546001600160a01b03978816979095169593949293919290919060ff8082169161010090041689565b604080516001600160a01b039a8b1681529990981660208a0152968801959095526060870193909352608086019190915260a085015260c0840152151560e08301521515610100820152610120016100c7565b348015610236575f5ffd5b506100bd610245366004610de6565b610af2565b348015610255575f5ffd5b50610269610264366004610de6565b610b46565b6040516100c79190610dfd565b348015610281575f5ffd5b50610295610290366004610e85565b610c66565b6040516100c79190610ea0565b3480156102ad575f5ffd5b506100bd6102bc366004610dbc565b610ccf565b3480156102cc575f5ffd5b506102956102db366004610e85565b610ce8565b6002602052815f5260405f2081815481106102f9575f80fd5b905f5260205f20015f91509150505481565b5f8181526001602052604090206007810154610100900460ff1661034a5760405162461bcd60e51b815260040161034190610ee2565b60405180910390fd5b60018101546001600160a01b031633146103a65760405162461bcd60e51b815260206004820152601860248201527f4f504e53747265616d3a206e6f7420726563697069656e7400000000000000006044820152606401610341565b600781015460ff16156103f25760405162461bcd60e51b815260206004820152601460248201527413d41394dd1c99585b4e8818d85b98d95b1b195960621b6044820152606401610341565b5f6103fc82610d4f565b90505f811161044d5760405162461bcd60e51b815260206004820152601e60248201527f4f504e53747265616d3a206e6f7468696e6720746f20776974686472617700006044820152606401610341565b80826006015f8282546104609190610f24565b909155505060018201546040516001600160a01b039091169082156108fc029083905f818181858888f1935050505015801561049e573d5f5f3e3d5ffd5b50604051818152339084907fcf7d23a3cbe4e8b36ff82fd1b05b1b17373dc7804b4ebbd6e2356716ef2023729060200160405180910390a3505050565b5f5f341161052b5760405162461bcd60e51b815260206004820152601b60248201527f4f504e53747265616d3a206465706f73697420726571756972656400000000006044820152606401610341565b6001600160a01b0383166105815760405162461bcd60e51b815260206004820152601760248201527f4f504e53747265616d3a207a65726f20616464726573730000000000000000006044820152606401610341565b336001600160a01b038416036105d25760405162461bcd60e51b81526020600482015260166024820152754f504e53747265616d3a2073656c662d73747265616d60501b6044820152606401610341565b603c8210156106235760405162461bcd60e51b815260206004820152601960248201527f4f504e53747265616d3a206d696e203630207365636f6e6473000000000000006044820152606401610341565b813410156106735760405162461bcd60e51b815260206004820152601c60248201527f4f504e53747265616d3a206465706f73697420746f6f20736d616c6c000000006044820152606401610341565b5f8054908061068183610f37565b9091555090505f6106928334610f4f565b90505f61069f8483610f6e565b6106a99034610f85565b60408051610120810182523381526001600160a01b038816602082015291925081016106d58334610f85565b815260200183815260200142815260200185426106f29190610f24565b81525f6020808301829052604080840183905260016060948501819052888452808352818420865181546001600160a01b03199081166001600160a01b0392831617835588860151838501805490921690831617905587840151600280840191909155968801516003808401919091556080890151600484015560a0890151600584015560c0890151600684015560e0890151600790930180546101009a8b015161ffff1990911694151561ff00191694909417931515909902929092179097553385529483528184208054808301825590855283852001899055948a1683529281529181208054938401815581522001839055801561081857604051339082156108fc029083905f818181858888f19350505050158015610816573d5f5f3e3d5ffd5b505b6001600160a01b03851633847f8d3a4d9a98c71920c13665fb97f1a612978391e661f9a17fa5390f60e7424d5c61084f8534610f85565b4261085a8a82610f24565b6040805193845260208401929092529082015260600160405180910390a4505092915050565b5f8181526001602052604081206007810154610100900460ff166108b65760405162461bcd60e51b815260040161034190610ee2565b6108bf81610d6e565b9392505050565b5f8181526001602052604090206007810154610100900460ff166108fc5760405162461bcd60e51b815260040161034190610ee2565b80546001600160a01b0316331461094d5760405162461bcd60e51b815260206004820152601560248201527427a82729ba3932b0b69d103737ba1039b2b73232b960591b6044820152606401610341565b600781015460ff16156109a25760405162461bcd60e51b815260206004820152601c60248201527f4f504e53747265616d3a20616c72656164792063616e63656c6c6564000000006044820152606401610341565b806005015442106109f55760405162461bcd60e51b815260206004820152601760248201527f4f504e53747265616d3a2073747265616d20656e6465640000000000000000006044820152606401610341565b5f6109ff82610d4f565b90505f8183600601548460020154610a179190610f85565b610a219190610f85565b60078401805460ff1916600117905590508115610a735760018301546040516001600160a01b039091169083156108fc029084905f818181858888f19350505050158015610a71573d5f5f3e3d5ffd5b505b8015610ab15782546040516001600160a01b039091169082156108fc029083905f818181858888f19350505050158015610aaf573d5f5f3e3d5ffd5b505b604080518281526020810184905285917fe371136c8e803ec26d1f711d0b7c513a1afb0707bbbecf3a20c7ac65cc4896e4910160405180910390a250505050565b5f8181526001602052604081206007810154610100900460ff16610b285760405162461bcd60e51b815260040161034190610ee2565b600781015460ff1615610b3d57505f92915050565b6108bf81610d4f565b610ba26040518061012001604052805f6001600160a01b031681526020015f6001600160a01b031681526020015f81526020015f81526020015f81526020015f81526020015f81526020015f151581526020015f151581525090565b5f82815260016020526040902060070154610100900460ff16610bd75760405162461bcd60e51b815260040161034190610ee2565b505f9081526001602081815260409283902083516101208101855281546001600160a01b03908116825293820154909316918301919091526002810154928201929092526003820154606082015260048201546080820152600582015460a0820152600682015460c082015260079091015460ff808216151560e0840152610100918290041615159082015290565b6001600160a01b0381165f90815260026020908152604091829020805483518184028101840190945280845260609392830182828015610cc357602002820191905f5260205f20905b815481526020019060010190808311610caf575b50505050509050919050565b6003602052815f5260405f2081815481106102f9575f80fd5b6001600160a01b0381165f90815260036020908152604091829020805483518184028101840190945280845260609392830182828015610cc357602002820191905f5260205f2090815481526020019060010190808311610caf5750505050509050919050565b5f8160060154610d5e83610d6e565b610d689190610f85565b92915050565b5f81600501544210610d8257506002015490565b5f826004015442610d939190610f85565b90508260030154816108bf9190610f6e565b6001600160a01b0381168114610db9575f5ffd5b50565b5f5f60408385031215610dcd575f5ffd5b8235610dd881610da5565b946020939093013593505050565b5f60208284031215610df6575f5ffd5b5035919050565b5f6101208201905060018060a01b03835116825260018060a01b03602084015116602083015260408301516040830152606083015160608301526080830151608083015260a083015160a083015260c083015160c083015260e0830151610e6860e084018215159052565b50610100830151610e7e61010084018215159052565b5092915050565b5f60208284031215610e95575f5ffd5b81356108bf81610da5565b602080825282518282018190525f918401906040840190835b81811015610ed7578351835260209384019390920191600101610eb9565b509095945050505050565b60208082526014908201527313d41394dd1c99585b4e881b9bdd08199bdd5b9960621b604082015260600190565b634e487b7160e01b5f52601160045260245ffd5b80820180821115610d6857610d68610f10565b5f60018201610f4857610f48610f10565b5060010190565b5f82610f6957634e487b7160e01b5f52601260045260245ffd5b500490565b8082028115828204841417610d6857610d68610f10565b81810381811115610d6857610d68610f1056fea264697066735822122093d7b5afd53e9a5961a3c4b8c11514469571605d2e243a995f178b210a78994864736f6c63430008230033";
+
+const OPN_CHAIN_ID = 984;
+const OPN_CHAIN = {
+  chainId: "0x3D8",
+  chainName: "OPN Testnet",
+  nativeCurrency: { name: "OPN", symbol: "OPN", decimals: 18 },
+  rpcUrls: ["https://testnet-rpc.iopn.tech"],
+  blockExplorerUrls: ["https://testnet-explorer.iopn.tech"]
+};
+
+function setStatus(type, html) {
+  const el = document.getElementById("status");
+  el.style.display = "block";
+  el.className = type;
+  el.innerHTML = html;
+}
+
+async function checkNetwork() {
+  if (!window.ethereum) return;
+  try {
+    const provider = new ethers.providers.Web3Provider(window.ethereum);
+    const { chainId } = await provider.getNetwork();
+    const dot = document.getElementById("netDot");
+    const lbl = document.getElementById("netLabel");
+    if (chainId === OPN_CHAIN_ID) {
+      dot.className = "dot green";
+      lbl.textContent = "✓ OPN Testnet (Chain 984) — ready";
+    } else {
+      dot.className = "dot";
+      lbl.style.color = "#ff4f6a";
+      lbl.textContent = `⚠ Wrong network (Chain ${chainId}) — switch to OPN Testnet`;
+    }
+  } catch {}
+}
+
+async function deploy() {
+  const btn = document.getElementById("btnDeploy");
+  if (!window.ethereum) { setStatus("error", "No wallet detected. Install MetaMask or Rabby."); return; }
+
+  try {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Connecting wallet…';
+
+    const provider = new ethers.providers.Web3Provider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    const { chainId } = await provider.getNetwork();
+
+    if (chainId !== OPN_CHAIN_ID) {
+      btn.innerHTML = '<span class="spinner"></span>Switching network…';
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: OPN_CHAIN.chainId }] });
+      } catch (e) {
+        if (e.code === 4902) {
+          await window.ethereum.request({ method: "wallet_addEthereumChain", params: [OPN_CHAIN] });
+        } else throw e;
+      }
+      // Reload provider after switch
+      await new Promise(r => setTimeout(r, 800));
+    }
+
+    const provider2 = new ethers.providers.Web3Provider(window.ethereum);
+    const signer = provider2.getSigner();
+    const address = await signer.getAddress();
+
+    setStatus("info", `⏳ Deploying from <b>${address.slice(0,6)}…${address.slice(-4)}</b><br>Confirm the transaction in your wallet…`);
+    btn.innerHTML = '<span class="spinner"></span>Waiting for confirmation…';
+
+    const factory = new ethers.ContractFactory([], BYTECODE, signer);
+    const contract = await factory.deploy();
+
+    setStatus("info", `⏳ Transaction sent!<br>Hash: <b>${contract.deployTransaction.hash.slice(0,20)}…</b><br>Waiting for block confirmation…`);
+
+    await contract.deployed();
+
+    setStatus("success", `
+      ✓ <b>Contract deployed successfully!</b><br><br>
+      Your contract address:<br>
+      <div class="address-box" id="addrBox">${contract.address}</div>
+      <button class="copy-btn" onclick="copyAddr('${contract.address}')">📋 Copy Address</button>
+      <br><br>
+      Next: open <code style="color:#1aff8c">index.html</code> and replace <code style="color:#1aff8c">YOUR_CONTRACT_ADDRESS_HERE</code> with this address.
+    `);
+
+    btn.innerHTML = "✓ Deployed!";
+
+  } catch (e) {
+    console.error(e);
+    const msg = e?.reason || e?.data?.message || e?.message || "Unknown error";
+    setStatus("error", "✕ Error: " + msg.slice(0, 120));
+    btn.disabled = false;
+    btn.textContent = "Retry Deploy";
+  }
+}
+
+function copyAddr(addr) {
+  navigator.clipboard.writeText(addr).then(() => {
+    document.querySelector(".copy-btn").textContent = "✓ Copied!";
+    setTimeout(() => document.querySelector(".copy-btn").textContent = "📋 Copy Address", 2000);
+  });
+}
+
+window.addEventListener("load", checkNetwork);
+if (window.ethereum) {
+  window.ethereum.on("chainChanged", checkNetwork);
+}
+</script>
+</body>
+</html>
